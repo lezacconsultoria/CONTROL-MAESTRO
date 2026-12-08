@@ -9,11 +9,12 @@ const fecha = (s: string) => (s ? new Date(s).toLocaleDateString("es-AR") : "—
 export default async function Biblioteca({
   searchParams,
 }: {
-  searchParams: Promise<{ tipo?: string; q?: string; vista?: string }>;
+  searchParams: Promise<{ tipo?: string; q?: string; vista?: string; red?: string }>;
 }) {
-  const { tipo, q, vista } = await searchParams;
+  const { tipo, q, vista, red } = await searchParams;
   const lista = vista === "lista";
   const filtros = ['estado="publicado"'];
+  if (red === "instagram" || red === "linkedin") filtros.push(`cuenta.plataforma="${red}"`);
   if (tipo) filtros.push(`tipo="${tipo.replace(/"/g, "")}"`);
   if (q) filtros.push(`caption~"${q.replace(/"/g, "")}"`);
 
@@ -29,6 +30,7 @@ export default async function Biblioteca({
     const p = new URLSearchParams();
     if (q) p.set("q", q);
     if (tipo) p.set("tipo", tipo);
+    if (red) p.set("red", red);
     p.set("vista", v);
     return `?${p.toString()}`;
   };
@@ -44,12 +46,21 @@ export default async function Biblioteca({
         <form className="flex gap-2">
           <input name="q" defaultValue={q} placeholder="Buscar en el caption…"
             className="w-72 rounded-md border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-accent" />
+          <select name="red" defaultValue={red ?? ""}
+            className="rounded-md border border-line bg-surface px-3 py-2 text-sm">
+            <option value="">Todas las redes</option>
+            <option value="instagram">Instagram</option>
+            <option value="linkedin">LinkedIn</option>
+          </select>
           <select name="tipo" defaultValue={tipo ?? ""}
             className="rounded-md border border-line bg-surface px-3 py-2 text-sm">
-            <option value="">Todos</option>
+            <option value="">Todos los tipos</option>
             <option value="reel">Reels</option>
             <option value="carrusel">Carruseles</option>
             <option value="imagen">Imágenes</option>
+            <option value="texto">Texto</option>
+            <option value="video">Videos</option>
+            <option value="documento">Documentos</option>
           </select>
           <input type="hidden" name="vista" value={lista ? "lista" : "grid"} />
           <button className="rounded-md bg-surface-2 px-4 py-2 text-sm font-semibold">Filtrar</button>
