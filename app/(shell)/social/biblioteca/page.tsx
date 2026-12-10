@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PB_URL, pb, type List, type SocialPost, type IgPost } from "@/lib/pb";
 import { duplicarPost } from "../editor/actions";
 import BotonReutilizar from "@/components/BotonReutilizar";
+import { delPerfil, perfilActual } from "@/lib/perfil";
 
 const fmt = new Intl.NumberFormat("es-AR");
 const fecha = (s: string) => (s ? new Date(s).toLocaleDateString("es-AR") : "—");
@@ -13,8 +14,9 @@ export default async function Biblioteca({
 }) {
   const { tipo, q, vista, red } = await searchParams;
   const lista = vista === "lista";
-  const filtros = ['estado="publicado"'];
-  if (red === "instagram" || red === "linkedin") filtros.push(`cuenta.plataforma="${red}"`);
+  const { actual } = await perfilActual();
+  const filtros = ['estado="publicado"', ...(actual ? [delPerfil(actual.id)] : [])];
+  if (red === "instagram" || red === "linkedin" || red === "tiktok") filtros.push(`cuenta.plataforma="${red}"`);
   if (tipo) filtros.push(`tipo="${tipo.replace(/"/g, "")}"`);
   if (q) filtros.push(`caption~"${q.replace(/"/g, "")}"`);
 
@@ -51,6 +53,7 @@ export default async function Biblioteca({
             <option value="">Todas las redes</option>
             <option value="instagram">Instagram</option>
             <option value="linkedin">LinkedIn</option>
+            <option value="tiktok">TikTok</option>
           </select>
           <select name="tipo" defaultValue={tipo ?? ""}
             className="rounded-md border border-line bg-surface px-3 py-2 text-sm">

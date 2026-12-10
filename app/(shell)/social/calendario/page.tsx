@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { pb, type List, type SocialPost } from "@/lib/pb";
 import { diaAR, horaAR } from "@/lib/fecha";
+import { delPerfil, perfilActual } from "@/lib/perfil";
 
 // Hora argentina actual (aparte del componente para que el render no llame a Date.now directamente).
 const ahoraAR = () => new Date(Date.now() - 3 * 3600 * 1000);
@@ -38,7 +39,7 @@ export default async function Calendario({
   searchParams: Promise<{ m?: string; r?: string }>;
 }) {
   const { m, r } = await searchParams;
-  const red = r === "instagram" || r === "linkedin" ? r : "";
+  const red = r === "instagram" || r === "linkedin" || r === "tiktok" ? r : "";
   await connection(); // la fecha de hoy cambia en cada visita
   const hoy = ahoraAR();
   const [anio, mes] = (m && /^\d{4}-\d{2}$/.test(m) ? m : hoy.toISOString().slice(0, 7))
@@ -52,9 +53,10 @@ export default async function Calendario({
   const hasta = new Date(Date.UTC(anio, mes, 2)).toISOString().slice(0, 10) + " 00:00:00";
   const rango = (c: string) => `(${c}>="${desde}" && ${c}<"${hasta}")`;
 
+  const { actual } = await perfilActual();
   const posts = await pb<List<SocialPost>>(
     `collections/social_posts/records?perPage=500&expand=cuenta&sort=programado_en,publicado_en&filter=${encodeURIComponent(
-      `(${rango("programado_en")} || ${rango("publicado_en")}) && estado!="eliminado"${red ? ` && cuenta.plataforma="${red}"` : ""}`,
+      `(${rango("programado_en")} || ${rango("publicado_en")}) && estado!="eliminado"${red ? ` && cuenta.plataforma="${red}"` : ""}${actual ? ` && ${delPerfil(actual.id)}` : ""}`,
     )}`,
   );
   const porDia = new Map<string, SocialPost[]>();
@@ -82,7 +84,7 @@ export default async function Calendario({
           <Link href={enlace(mesStr(anio, mes + 1))} className="rounded bg-surface-2 px-3 py-1.5 text-sm">→</Link>
         </div>
         <div className="flex rounded-md bg-surface-2 p-0.5 text-sm">
-          {[["", "Todas"], ["instagram", "Instagram"], ["linkedin", "LinkedIn"]].map(([v, n]) => (
+          {[["", "Todas"], ["instagram", "Instagram"], ["linkedin", "LinkedIn"], ["tiktok", "TikTok"]].map(([v, n]) => (
             <Link key={v} href={enlace(mesActual, v)}
               className={`rounded px-3 py-1.5 ${red === v ? "bg-accent font-semibold text-white" : "text-muted hover:text-ink"}`}>
               {n}
@@ -113,7 +115,7 @@ export default async function Calendario({
                     {(porDia.get(key) ?? []).map((p) => {
                       const hora = horaAR(p.programado_en || p.publicado_en);
                       const cuenta = p.expand?.cuenta;
-                      const nombreRed = cuenta?.plataforma === "linkedin" ? "LinkedIn" : "Instagram";
+                      const nombreRed = cuenta?.plataforma === "linkedin" ? "LinkedIn" : cuenta?.plataforma === "tiktok" ? "TikTok" : "Instagram";
                       return (
                         <div key={p.id} className="group relative">
                           <Link href={`/social/editor?id=${p.id}`}

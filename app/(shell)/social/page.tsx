@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { PB_URL, pb, type Cuenta, type List, type SocialPost, type Snapshot } from "@/lib/pb";
 import LineaMetrica from "@/components/LineaMetrica";
+import { IG_CON_METRICAS, delPerfil, perfilActual } from "@/lib/perfil";
 
 const fmt = new Intl.NumberFormat("es-AR");
 const AR = "America/Argentina/Buenos_Aires";
@@ -10,8 +11,6 @@ const cuando = (iso: string) =>
     weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: AR,
   });
 const pbFecha = (d: Date) => d.toISOString().slice(0, 19).replace("T", " ");
-const consulta = (filtro: string, extra = "") =>
-  `collections/social_posts/records?filter=${encodeURIComponent(filtro)}${extra}`;
 
 function Kpi({ label, value, nota, tono }: { label: string; value: string; nota?: string; tono?: "ok" | "mal" }) {
   return (
@@ -27,7 +26,7 @@ function Kpi({ label, value, nota, tono }: { label: string; value: string; nota?
   );
 }
 
-const ICONO = (c?: Cuenta) => (c?.plataforma === "linkedin" ? "in" : "IG");
+const ICONO = (c?: Cuenta) => (c?.plataforma === "linkedin" ? "in" : c?.plataforma === "tiktok" ? "TT" : "IG");
 
 export default async function Resumen() {
   await connection();
@@ -35,16 +34,27 @@ export default async function Resumen() {
   const hoyAR = new Date(ahora.getTime() - 3 * 3600 * 1000);
   const inicioMes = new Date(Date.UTC(hoyAR.getUTCFullYear(), hoyAR.getUTCMonth(), 1, 3)); // 00:00 hora Argentina
 
-  const [prox, problemas, recientes, delMes, snaps, cuentas] = await Promise.all([
+  const { actual } = await perfilActual();
+  const y = delPerfil(actual?.id);
+  const consulta = (filtro: string, extra = "") =>
+    `collections/social_posts/records?filter=${encodeURIComponent(`(${filtro})${y ? ` && ${y}` : ""}`)}${extra}`;
+
+  const [prox, problemas, recientes, delMes, cuentas] = await Promise.all([
     pb<List<SocialPost>>(
       consulta(`estado="programado" && programado_en>="${pbFecha(ahora)}"`, "&sort=programado_en&perPage=6&expand=cuenta"),
     ),
     pb<List<SocialPost>>(consulta('estado="error" || estado="publicando"', "&sort=-programado_en&perPage=5&expand=cuenta")),
     pb<List<SocialPost>>(consulta('estado="publicado"', "&sort=-publicado_en&perPage=5&expand=cuenta")),
     pb<List<SocialPost>>(consulta(`estado="publicado" && publicado_en>="${pbFecha(inicioMes)}"`, "&perPage=1&fields=id")),
-    pb<List<Snapshot>>("collections/ig_cuenta_snapshot/records?perPage=30&sort=-fecha"),
-    pb<List<Cuenta & { estado: string }>>("collections/social_cuentas/records?perPage=20"),
+    pb<List<Cuenta & { estado: string }>>(
+      `collections/social_cuentas/records?perPage=50&filter=${encodeURIComponent(actual ? `perfil="${actual.id}"` : "")}`,
+    ),
   ]);
+  // Las métricas de la cuenta (alcance, interacciones) solo existen para @lezacconsultoria.
+  const conMetricas = cuentas.items.some((c) => c.plataforma === "instagram" && c.handle === IG_CON_METRICAS);
+  const snaps = conMetricas
+    ? await pb<List<Snapshot>>("collections/ig_cuenta_snapshot/records?perPage=30&sort=-fecha")
+    : { items: [] as Snapshot[], totalItems: 0 };
 
   const serie = [...snaps.items].reverse();
   const ult = serie.at(-1);
@@ -169,7 +179,11 @@ export default async function Resumen() {
             <h2 className="text-sm font-semibold">Alcance a 28 días</h2>
             <Link href="/social/analytics" className="text-xs text-muted hover:text-accent">Ver analytics →</Link>
           </div>
-          <LineaMetrica datos={serie.map((s) => ({ fecha: s.fecha, valor: s.alcance_28d }))} etiqueta="Alcance" />
+          {conMetricas ? (
+            <LineaMetrica datos={serie.map((s) => ({ fecha: s.fecha, valor: s.alcance_28d }))} etiqueta="Alcance" />
+          ) : (
+            <p className="py-10 text-center text-sm text-muted">Todavía no se recolectan métricas de las cuentas de este perfil.</p>
+          )}
         </section>
 
         <section className="rounded-lg border border-line bg-surface p-4">

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { pb, pbTodos, type Cuenta, type List } from "@/lib/pb";
+import { perfilActual } from "@/lib/perfil";
 import LineaMetrica from "@/components/LineaMetrica";
 import SubirAnalitica from "./SubirAnalitica";
 
@@ -73,13 +74,14 @@ export default async function AnalyticsLinkedin({
 }) {
   const sp = await searchParams;
 
+  const { actual } = await perfilActual();
   const [cuentas, resumenes] = await Promise.all([
-    pbTodos<Cuenta>("social_cuentas", 'plataforma="linkedin"'),
+    pbTodos<Cuenta>("social_cuentas", `plataforma="linkedin"${actual ? ` && perfil="${actual.id}"` : ""}`),
     pbTodos<Resumen>("social_li_resumen"),
   ]);
   const conDatos = new Set(resumenes.map((r) => r.cuenta));
   const cuenta = cuentas.find((c) => c.id === sp.cuenta) ?? cuentas.find((c) => conDatos.has(c.id)) ?? cuentas[0];
-  if (!cuenta) return <p className="text-sm text-muted">No hay cuentas de LinkedIn configuradas.</p>;
+  if (!cuenta) return <p className="text-sm text-muted">Este perfil no tiene cuentas de LinkedIn conectadas.</p>;
 
   const pagina = cuenta.autor_urn.startsWith("urn:li:organization");
   const rango = (sp.rango && sp.rango in RANGOS ? sp.rango : "90") as keyof typeof RANGOS;

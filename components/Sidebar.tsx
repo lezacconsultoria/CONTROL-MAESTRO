@@ -49,13 +49,14 @@ const modulos: Modulo[] = [
 
 const dentroDe = (path: string, href: string) => href !== "#" && (path === href || path.startsWith(href + "/"));
 
-export default function Sidebar() {
+export default function Sidebar({ selectorPerfil }: { selectorPerfil: React.ReactNode }) {
   const path = usePathname();
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-line bg-surface px-3 py-5">
       <div className="mb-6 px-3 font-display text-lg font-extrabold tracking-tight">
         Control <span className="text-accent">Maestro</span>
       </div>
+      {dentroDe(path, "/social") && selectorPerfil}
       <nav className="flex flex-col gap-1">
         {modulos.map((m) => {
           if (!m.tabs) {

@@ -56,6 +56,7 @@ export async function guardarPost(_: Estado, form: FormData): Promise<Estado> {
   );
   const cuentas = await Promise.all(idsCuentas.map((c) => pb<Cuenta>(`collections/social_cuentas/records/${encodeURIComponent(c)}`)));
   if (!cuentas.length) return { error: "Elegí al menos una cuenta." };
+  if (cuentas.some((c) => c.plataforma === "tiktok")) return { error: "Todavía no se puede publicar en TikTok desde el panel." };
   const esLi = (c: Cuenta) => c.plataforma === "linkedin";
   const hayIG = cuentas.some((c) => !esLi(c));
   const hayLI = cuentas.some(esLi);

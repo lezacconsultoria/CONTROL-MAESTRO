@@ -50,10 +50,13 @@ export type List<T> = { items: T[]; totalItems: number };
 
 export type Cuenta = {
   id: string;
-  plataforma: "instagram" | "linkedin";
+  plataforma: "instagram" | "linkedin" | "tiktok";
   handle: string;
   autor_urn: string;
+  perfil?: string;
 };
+
+export type Perfil = { id: string; nombre: string; orden: number };
 
 export type SocialPost = {
   id: string;

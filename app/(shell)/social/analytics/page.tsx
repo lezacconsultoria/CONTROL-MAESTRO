@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { PB_URL, pb, type List, type IgPost, type Snapshot } from "@/lib/pb";
+import { PB_URL, pb, type Cuenta, type List, type IgPost, type Snapshot } from "@/lib/pb";
+import { IG_CON_METRICAS, perfilActual } from "@/lib/perfil";
 import LineaMetrica from "@/components/LineaMetrica";
 
 const fmt = new Intl.NumberFormat("es-AR");
@@ -53,6 +54,22 @@ export default async function Analytics({
   const sp = await searchParams;
   const metrica: MetricaKey = sp.metrica && sp.metrica in METRICAS ? (sp.metrica as MetricaKey) : "alcance";
   const orden: OrdenKey = sp.orden && sp.orden in ORDENES ? (sp.orden as OrdenKey) : "reach";
+
+  const { actual } = await perfilActual();
+  const cuentasPerfil = await pb<List<Cuenta>>(
+    `collections/social_cuentas/records?perPage=50&filter=${encodeURIComponent(actual ? `perfil="${actual.id}"` : "")}`,
+  );
+  if (!cuentasPerfil.items.some((c) => c.plataforma === "instagram" && c.handle === IG_CON_METRICAS)) {
+    return (
+      <div>
+        <h1 className="font-display text-2xl font-bold">Analytics</h1>
+        <p className="mt-3 text-sm text-muted">
+          Todavía no se recolectan métricas de Instagram para las cuentas de este perfil. Por ahora solo está activa la recolección de @{IG_CON_METRICAS};
+          cambiá de perfil para verla. Las de LinkedIn están en la pestaña LinkedIn.
+        </p>
+      </div>
+    );
+  }
 
   const [snaps, posts, portadas] = await Promise.all([
     pb<List<Snapshot>>("collections/ig_cuenta_snapshot/records?perPage=90&sort=fecha"),
