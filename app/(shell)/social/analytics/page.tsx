@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PB_URL, pb, type Cuenta, type List, type IgPost, type Snapshot } from "@/lib/pb";
-import { IG_CON_METRICAS, perfilActual } from "@/lib/perfil";
+import { IG_CON_METRICAS, igConMetricas, perfilActual } from "@/lib/perfil";
 import LineaMetrica from "@/components/LineaMetrica";
 
 const fmt = new Intl.NumberFormat("es-AR");
@@ -59,21 +59,23 @@ export default async function Analytics({
   const cuentasPerfil = await pb<List<Cuenta>>(
     `collections/social_cuentas/records?perPage=50&filter=${encodeURIComponent(actual ? `perfil="${actual.id}"` : "")}`,
   );
-  if (!cuentasPerfil.items.some((c) => c.plataforma === "instagram" && c.handle === IG_CON_METRICAS)) {
+  const handle = igConMetricas(cuentasPerfil.items);
+  if (!handle) {
     return (
       <div>
         <h1 className="font-display text-2xl font-bold">Analytics</h1>
         <p className="mt-3 text-sm text-muted">
-          Todavía no se recolectan métricas de Instagram para las cuentas de este perfil. Por ahora solo está activa la recolección de @{IG_CON_METRICAS};
-          cambiá de perfil para verla. Las de LinkedIn están en la pestaña LinkedIn.
+          Todavía no se recolectan métricas de Instagram para las cuentas de este perfil. Por ahora solo se recolectan las de{" "}
+          {IG_CON_METRICAS.map((h) => `@${h}`).join(" y ")}; cambiá de perfil para verlas. Las de LinkedIn están en la pestaña LinkedIn.
         </p>
       </div>
     );
   }
 
+  const filtroCuenta = encodeURIComponent(`ig_handle="${handle}"`);
   const [snaps, posts, portadas] = await Promise.all([
-    pb<List<Snapshot>>("collections/ig_cuenta_snapshot/records?perPage=90&sort=fecha"),
-    pb<List<IgPost>>(`collections/ig_posts/records?perPage=500&sort=-${orden}`),
+    pb<List<Snapshot>>(`collections/ig_cuenta_snapshot/records?perPage=90&sort=fecha&filter=${filtroCuenta}`),
+    pb<List<IgPost>>(`collections/ig_posts/records?perPage=500&sort=-${orden}&filter=${filtroCuenta}`),
     pb<List<{ id: string; externo_id: string; portada: string }>>(
       `collections/social_posts/records?perPage=500&fields=id,externo_id,portada&filter=${encodeURIComponent('portada!=""')}`,
     ),

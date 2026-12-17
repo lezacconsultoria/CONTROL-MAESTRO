@@ -5,7 +5,10 @@ import { pbTodos, type Perfil } from "./pb";
 export const COOKIE_PERFIL = "perfil";
 
 // Las métricas de Instagram (ig_*) las recolecta n8n solo para esta cuenta.
-export const IG_CON_METRICAS = "lezacconsultoria";
+// Cuentas de Instagram cuyas métricas recolecta n8n (las filas llevan `ig_handle`).
+export const IG_CON_METRICAS = ["lezacconsultoria", "clubturnos"];
+export const igConMetricas = (cuentas: { plataforma: string; handle: string }[]) =>
+  cuentas.find((c) => c.plataforma === "instagram" && IG_CON_METRICAS.includes(c.handle))?.handle;
 
 /** Perfil elegido en el selector (cookie); si no hay o ya no existe, el primero. */
 export async function perfilActual() {

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { PB_URL, pb, type Cuenta, type List, type SocialPost, type Snapshot } from "@/lib/pb";
 import LineaMetrica from "@/components/LineaMetrica";
-import { IG_CON_METRICAS, delPerfil, perfilActual } from "@/lib/perfil";
+import { delPerfil, igConMetricas, perfilActual } from "@/lib/perfil";
 
 const fmt = new Intl.NumberFormat("es-AR");
 const AR = "America/Argentina/Buenos_Aires";
@@ -50,10 +50,12 @@ export default async function Resumen() {
       `collections/social_cuentas/records?perPage=50&filter=${encodeURIComponent(actual ? `perfil="${actual.id}"` : "")}`,
     ),
   ]);
-  // Las métricas de la cuenta (alcance, interacciones) solo existen para @lezacconsultoria.
-  const conMetricas = cuentas.items.some((c) => c.plataforma === "instagram" && c.handle === IG_CON_METRICAS);
-  const snaps = conMetricas
-    ? await pb<List<Snapshot>>("collections/ig_cuenta_snapshot/records?perPage=30&sort=-fecha")
+  // Las métricas de la cuenta (alcance, interacciones) solo se recolectan para algunas cuentas de Instagram.
+  const handleMetricas = igConMetricas(cuentas.items);
+  const snaps = handleMetricas
+    ? await pb<List<Snapshot>>(
+        `collections/ig_cuenta_snapshot/records?perPage=30&sort=-fecha&filter=${encodeURIComponent(`ig_handle="${handleMetricas}"`)}`,
+      )
     : { items: [] as Snapshot[], totalItems: 0 };
 
   const serie = [...snaps.items].reverse();
@@ -179,7 +181,7 @@ export default async function Resumen() {
             <h2 className="text-sm font-semibold">Alcance a 28 días</h2>
             <Link href="/social/analytics" className="text-xs text-muted hover:text-accent">Ver analytics →</Link>
           </div>
-          {conMetricas ? (
+          {handleMetricas ? (
             <LineaMetrica datos={serie.map((s) => ({ fecha: s.fecha, valor: s.alcance_28d }))} etiqueta="Alcance" />
           ) : (
             <p className="py-10 text-center text-sm text-muted">Todavía no se recolectan métricas de las cuentas de este perfil.</p>
